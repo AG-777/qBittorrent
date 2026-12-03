@@ -1886,9 +1886,9 @@ void SessionImpl::initializeNativeSession()
     });
 
     // Enabling plugins
-    // libtorrent master (ABI >= 5) always enables corrupt-data banning in the
-    // core (settings_pack::enable_smart_ban); the plugin factory is gone.
-#if TORRENT_ABI_VERSION < 5
+    // Newer libtorrent versions enable corrupt-data banning in the core
+    // (settings_pack::enable_smart_ban) instead of via create_smart_ban_plugin.
+#ifndef QBT_LT_HAS_BUILTIN_SMART_BAN
     m_nativeSession->add_extension(&lt::create_smart_ban_plugin);
 #endif
     m_nativeSession->add_extension(&lt::create_ut_metadata_plugin);

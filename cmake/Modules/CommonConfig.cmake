@@ -117,4 +117,62 @@ endif()
 
 if (LibtorrentRasterbar_VERSION VERSION_GREATER_EQUAL ${minLibtorrentVersion})
     target_compile_definitions(qbt_common_cfg INTERFACE QBT_USES_LIBTORRENT2)
+
+    include(CheckCXXSourceCompiles)
+    include(CMakePushCheckState)
+    cmake_push_check_state(RESET)
+    if (DEFINED CMAKE_TRY_COMPILE_TARGET_TYPE)
+        set(_qbt_saved_try_compile_target_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
+    endif()
+    if (DEFINED CMAKE_CXX_STANDARD)
+        set(_qbt_saved_cxx_standard "${CMAKE_CXX_STANDARD}")
+    endif()
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_REQUIRED_LIBRARIES LibtorrentRasterbar::torrent-rasterbar)
+
+    check_cxx_source_compiles("
+        #include <libtorrent/disk_interface.hpp>
+        void qbt_probe(libtorrent::read_ahead_hint) {}
+    " QBT_LT_HAS_READ_AHEAD_HINT)
+
+    check_cxx_source_compiles("
+        #include <functional>
+        #include <libtorrent/bitfield.hpp>
+        #include <libtorrent/disk_interface.hpp>
+        void qbt_probe(libtorrent::disk_interface &d)
+        {
+            std::function<void(libtorrent::status_t, const libtorrent::storage_error &, libtorrent::typed_bitfield<libtorrent::piece_index_t>)> cb;
+            d.async_check_files(libtorrent::storage_index_t{}, nullptr, {}, cb);
+        }
+    " QBT_LT_HAS_CHECK_FILES_BITFIELD)
+
+    check_cxx_source_compiles("
+        #include <libtorrent/settings_pack.hpp>
+        int qbt_probe() { return libtorrent::settings_pack::enable_smart_ban; }
+    " QBT_LT_HAS_BUILTIN_SMART_BAN)
+
+    if (DEFINED _qbt_saved_try_compile_target_type)
+        set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_qbt_saved_try_compile_target_type}")
+        unset(_qbt_saved_try_compile_target_type)
+    else()
+        unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
+    endif()
+    if (DEFINED _qbt_saved_cxx_standard)
+        set(CMAKE_CXX_STANDARD "${_qbt_saved_cxx_standard}")
+        unset(_qbt_saved_cxx_standard)
+    else()
+        unset(CMAKE_CXX_STANDARD)
+    endif()
+    cmake_pop_check_state()
+
+    if (QBT_LT_HAS_READ_AHEAD_HINT)
+        target_compile_definitions(qbt_common_cfg INTERFACE QBT_LT_HAS_READ_AHEAD_HINT)
+    endif()
+    if (QBT_LT_HAS_CHECK_FILES_BITFIELD)
+        target_compile_definitions(qbt_common_cfg INTERFACE QBT_LT_HAS_CHECK_FILES_BITFIELD)
+    endif()
+    if (QBT_LT_HAS_BUILTIN_SMART_BAN)
+        target_compile_definitions(qbt_common_cfg INTERFACE QBT_LT_HAS_BUILTIN_SMART_BAN)
+    endif()
 endif()
